@@ -10,11 +10,32 @@ permissions:
   packages: write         # publier sur ghcr.io
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mongo:                 # un MongoDB lancé à côté du job, juste le temps des tests
+        image: mongo
+        ports:
+          - 27017:27017
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Lancer les tests
+        working-directory: server
+        env:
+          MONGO_HOST: localhost
+        run: uv run pytest -v
+
   build-and-push:
+    needs: test              # ne démarre que si TOUS les tests passent
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [server, client]   # le job tourne 2 fois, une fois par service
+        service: [server, client]
 
     steps:
       - name: Récupérer le code

@@ -1,4 +1,6 @@
 FROM python:3.13-slim
+LABEL org.opencontainers.image.source=https://github.com/albarry002/mlops_td
+
 COPY --from=ghcr.io/astral-sh/uv:0.13.5 /uv /uvx /bin/
 
 WORKDIR /app
