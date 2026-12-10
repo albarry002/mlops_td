@@ -3,7 +3,7 @@ from pymongo import MongoClient
 
 app = FastAPI()
 
-client = MongoClient("localhost", 27017)
+client = MongoClient("mongo", 27017)
 db = client.test_database
 collection = db.test_collection
 
