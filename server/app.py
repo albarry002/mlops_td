@@ -7,14 +7,21 @@ import pandas as pd
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 from pymongo import MongoClient
+from pymongo.errors import PyMongoError
 
 app = FastAPI(title="API Maladie cardiaque")
 
 # MongoDB
-client = MongoClient(os.getenv("MONGO_HOST", "mongo"), 27017)
-db = client.test_database
-fruits = db.test_collection
-predictions = db.predictions
+# MONGO_HOST vide = pas de base de données (par exemple sur Hugging Face)
+MONGO_HOST = os.getenv("MONGO_HOST", "mongo")
+if MONGO_HOST:
+    client = MongoClient(MONGO_HOST, 27017, serverSelectionTimeoutMS=3000)
+    db = client.test_database
+    fruits = db.test_collection
+    predictions = db.predictions
+else:
+    fruits = predictions = None
+
 
 # chargement du modele
 bundle = joblib.load("model.pkl")
@@ -48,13 +55,20 @@ def predict(patient: Patient):
     proba = float(model.predict_proba(X)[0][1])    # probabilité de la classe 1 = malade
     classe = CLASSES[int(proba >= 0.5)]
 
-    predictions.insert_one({**donnees, "classe": classe,
-                            "probabilite_malade": round(proba, 3), "date": datetime.now()})
+    if predictions is not None:
+        try:
+            predictions.insert_one({**donnees, "classe": classe,
+                                    "probabilite_malade": round(proba, 3), "date": datetime.now()})
+        except PyMongoError:
+            pass  # la prédiction est renvoyée même si la base est indisponible
+
     return {"classe": classe, "probabilite_malade": round(proba, 3)}
 
 
 @app.get("/historique")
 def historique():
+    if predictions is None:
+        return []
     return list(predictions.find({}, {"_id": False}).sort("date", -1).limit(20))
 
 
