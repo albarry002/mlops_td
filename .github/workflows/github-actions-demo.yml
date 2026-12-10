@@ -1,0 +1,17 @@
+name: GitHub Actions Demo
+run-name: ${{ github.actor }} teste GitHub Actions 🚀
+on: [push]
+
+jobs:
+  Explore-GitHub-Actions:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "🎉 Le job a été déclenché par un événement ${{ github.event_name }}."
+      - run: echo "🐧 Ce job tourne sur un serveur ${{ runner.os }} hébergé par GitHub !"
+      - run: echo "🔎 Branche ${{ github.ref }}, dépôt ${{ github.repository }}."
+      - name: Récupérer le code du dépôt
+        uses: actions/checkout@v4
+      - run: echo "💡 Le dépôt ${{ github.repository }} a été cloné sur le runner."
+      - name: Lister les fichiers du dépôt
+        run: ls ${{ github.workspace }}
+      - run: echo "🍏 Statut du job : ${{ job.status }}."
