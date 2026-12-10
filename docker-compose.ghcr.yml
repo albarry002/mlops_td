@@ -1,0 +1,22 @@
+services:
+  mongo:
+    image: mongo
+    volumes:
+      - mongo-data:/data/db
+
+  server:
+    image: ghcr.io/albarry002/mlops_td-server:latest
+    ports:
+      - 8000:8000
+    depends_on:
+      - mongo
+
+  client:
+    image: ghcr.io/albarry002/mlops_td-client:latest
+    ports:
+      - 8501:8501
+    depends_on:
+      - server
+
+volumes:
+  mongo-data:
