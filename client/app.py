@@ -1,7 +1,8 @@
+import os
 import requests
 import streamlit as st
 
-API_URL = "http://localhost:8000"
+API_URL = os.getenv("API_URL","http://server:8000")
 
 st.title("🍓 Mes fruits")
 
