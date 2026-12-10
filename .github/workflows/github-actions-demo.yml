@@ -14,4 +14,4 @@ jobs:
       - run: echo "💡 Le dépôt ${{ github.repository }} a été cloné sur le runner."
       - name: Lister les fichiers du dépôt
         run: ls ${{ github.workspace }}
-      - run: echo "🍏 Statut du job : ${{ job.status }}."
+      - run: echo "🍏 Statut du job = ${{ job.status }}."
