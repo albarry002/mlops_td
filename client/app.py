@@ -9,7 +9,7 @@ DOULEURS = {1: "Angine typique", 2: "Angine atypique",
             3: "Douleur non angineuse", 4: "Asymptomatique"}
 
 st.set_page_config(page_title="Cœur & IA", page_icon="❤️", layout="wide")
-st.title("❤️ Prédiction de maladie cardiaque")
+st.title("❤️ Prédiction de maladie cardiaque - V2")
 st.caption("Projet pédagogique MLOps : ce modèle n'est pas un outil de diagnostic médical.")
 
 # ---------- Formulaire : les 8 features du modèle ----------
