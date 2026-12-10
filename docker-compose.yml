@@ -1,6 +1,8 @@
 services:
   mongo:
     image: mongo
+    volumes:
+      - mongo-data:/data/db
 
   server:
     image: mlops-server
@@ -9,7 +11,9 @@ services:
       dockerfile: Dockerfile
     ports:
       - 8000:8000
-  
+    depends_on:
+      - mongo
+
   client:
     image: mlops-client
     build:
@@ -19,3 +23,6 @@ services:
       - 8501:8501
     depends_on:
       - server
+
+volumes:
+  mongo-data:
