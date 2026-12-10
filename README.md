@@ -1,5 +1,7 @@
 # ❤️ Prédiction de maladie cardiaque — projet MLOps
 
+![CI](https://github.com/albarry002/mlops_td/actions/workflows/docker-publish.yml/badge.svg)
+
 Application de machine learning full-stack et dockerisée, réalisée pour le TD 1 de MLOps.
 Elle prédit le risque de maladie cardiaque d'un patient à partir de 8 mesures médicales.
 
@@ -188,4 +190,18 @@ mlops_td
 │   ├── app.py
 │   └── Dockerfile
 └── docker-compose.yml     # Lance mongo + server + client
+```
+## CI/CD
+
+À chaque push sur `main`, GitHub Actions (`.github/workflows/docker-publish.yml`) :
+1. lance les tests de l'API (`server/test_app.py`) avec un MongoDB de service ;
+2. si tous les tests passent, construit et publie les images sur GitHub Container Registry :
+   - `ghcr.io/albarry002/mlops_td-server`
+   - `ghcr.io/albarry002/mlops_td-client`
+
+Lancer l'application à partir des images publiées, sans les construire :
+
+```bash
+docker compose -f docker-compose.ghcr.yml pull
+docker compose -f docker-compose.ghcr.yml up
 ```
