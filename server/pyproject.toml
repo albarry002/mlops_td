@@ -6,6 +6,8 @@ readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.167.0",
+    "pandas>=3.1.2",
     "pymongo>=4.20.2",
+    "scikit-learn>=1.10.0",
     "uvicorn>=0.56.0",
 ]
