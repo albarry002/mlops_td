@@ -3,6 +3,12 @@ services:
     image: mongo
     volumes:
       - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
   mlflow:
     image: ghcr.io/mlflow/mlflow:v3.7.0
@@ -16,6 +22,12 @@ services:
       - 5000:5000
     volumes:
       - mlflow-data:/mlflow
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
 
   server:
     image: mlops-server
@@ -27,8 +39,16 @@ services:
     ports:
       - 8000:8000
     depends_on:
-      - mongo
-      - mlflow
+      mongo:
+        condition: service_healthy
+      mlflow:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   client:
     image: mlops-client
@@ -38,7 +58,8 @@ services:
     ports:
       - 8501:8501
     depends_on:
-      - server
+      server:
+        condition: service_healthy
 
   prefect:
     image: prefecthq/prefect:3-latest
@@ -49,6 +70,12 @@ services:
       - 4200:4200
     volumes:
       - prefect-data:/root/.prefect
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4200/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
 
   trainer:
     image: mlops-server
@@ -57,9 +84,12 @@ services:
       PREFECT_API_URL: http://prefect:4200/api
       MLFLOW_TRACKING_URI: http://mlflow:5000
     depends_on:
-      - prefect
-      - mlflow
-      - server
+      prefect:
+        condition: service_healthy
+      mlflow:
+        condition: service_healthy
+      server:
+        condition: service_healthy
     restart: on-failure
 
 volumes:
