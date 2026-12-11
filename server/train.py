@@ -38,7 +38,7 @@ X_train, X_test, y_train, y_test = train_test_split(
 # 3. Comparer deux modèles par validation croisée
 modeles = {
     "Régression logistique": make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)),
-    "Random Forest": RandomForestClassifier(n_estimators=300, max_depth=5, random_state=42),
+    "Random Forest": RandomForestClassifier(n_estimators=500, max_depth=4, random_state=42),
 }
 
 # 3. Connexion au serveur MLflow
@@ -72,19 +72,36 @@ for nom, modele in modeles.items():
         resultats[nom] = {"cv": cv, "uri": info.model_uri, "modele": modele}
         print(f"{nom} : CV {cv:.1%} | test {metriques['test_accuracy']:.1%}")
 
-# 5. Inscrire le meilleur modèle dans le registre, avec l'alias "champion"
+# 5. Inscrire le nouveau modèle, puis le promouvoir seulement s'il bat le champion
+NOM_MODELE = "heart-disease-model"
+client = MlflowClient()
+
 meilleur = max(resultats, key=lambda n: resultats[n]["cv"])
-version = mlflow.register_model(resultats[meilleur]["uri"], "heart-disease-model")
-MlflowClient().set_registered_model_alias("heart-disease-model", "champion", version.version)
-print(f"\nModèle retenu : {meilleur} → heart-disease-model v{version.version} (@champion)")
+nouveau_score = resultats[meilleur]["cv"]
+version = mlflow.register_model(resultats[meilleur]["uri"], NOM_MODELE)
 
-# 6. On garde aussi model.pkl, pour que l'image Docker et les tests fonctionnent toujours
-model = resultats[meilleur]["modele"]
+try:
+    champion = client.get_model_version_by_alias(NOM_MODELE, "champion")
+    score_champion = client.get_run(champion.run_id).data.metrics.get("cv_accuracy", -1)
+except mlflow.exceptions.MlflowException:
+    champion, score_champion = None, -1          # pas encore de champion : le premier gagne
 
-joblib.dump(
-    {"model": model, "features": FEATURES, "classes": ["Sain", "Malade"],
-     "accuracy": accuracy_score(y_test, model.predict(X_test)), "nom_modele": meilleur,
-     "references": X_train.median().to_dict()},
-    "model.pkl",
-)
-print("Modèle sauvegardé dans model.pkl")
+if nouveau_score > score_champion:
+    client.set_registered_model_alias(NOM_MODELE, "champion", version.version)
+    client.set_model_version_tag(NOM_MODELE, version.version, "decision", "promu")
+    ancien = f"v{champion.version} ({score_champion:.1%})" if champion else "aucun"
+    print(f"✅ v{version.version} promue @champion : {nouveau_score:.1%} contre {ancien}")
+
+    # 6. model.pkl (modèle de secours de l'API) suit toujours le champion
+    model = resultats[meilleur]["modele"]
+    joblib.dump(
+        {"model": model, "features": FEATURES, "classes": ["Sain", "Malade"],
+         "accuracy": accuracy_score(y_test, model.predict(X_test)), "nom_modele": meilleur,
+         "references": X_train.median().to_dict()},
+        "model.pkl",
+    )
+    print("Modèle sauvegardé dans model.pkl")
+else:
+    client.set_model_version_tag(NOM_MODELE, version.version, "decision", "rejeté")
+    print(f"⛔ v{version.version} rejetée : {nouveau_score:.1%}, "
+          f"le champion v{champion.version} fait {score_champion:.1%}")
