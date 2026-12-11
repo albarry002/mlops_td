@@ -15,6 +15,17 @@ DOULEURS = {
     4: "Aucune douleur",
 }
 
+LIBELLES = {
+    "age": ("Âge", lambda v: f"{v} ans"),
+    "sex": ("Sexe", lambda v: "Homme" if v == 1 else "Femme"),
+    "cp": ("Douleur dans la poitrine", lambda v: DOULEURS.get(v, v)),
+    "trestbps": ("Tension au repos", lambda v: f"{v} mm Hg"),
+    "chol": ("Cholestérol", lambda v: f"{v} mg/dl"),
+    "thalach": ("Fréquence cardiaque max", lambda v: f"{v} battements/min"),
+    "exang": ("Douleur à l'effort", lambda v: "Oui" if v == 1 else "Non"),
+    "oldpeak": ("Segment ST", lambda v: f"abaissé de {v:.1f} mm"),
+}
+
 ROUGE = "#B3123B"   # tracé d'un patient à risque
 VERT = "#2F7D5C"    # tracé d'un patient sans signe de maladie
 ENCRE = "#1E2A33"   # texte
@@ -33,11 +44,11 @@ button, input, textarea, select, p, label, li, h1, h2, h3 {
 }
 [data-testid="stAppViewContainer"] .block-container { max-width: 1180px; padding-top: 2.5rem; }
 
-.titre { font-size: 2.6rem; font-weight: 700; line-height: 1.1; color: #1E2A33; margin: 0; }
-.intro { font-size: 1.15rem; color: #46535C; max-width: 60ch; margin: .6rem 0 .2rem 0; }
-.avertissement { font-size: .9rem; color: #6B7780; margin: 0 0 1.6rem 0; }
-.groupe { font-size: 1.05rem; font-weight: 700; color: #1E2A33; margin: 1.4rem 0 .2rem 0; }
-.groupe-aide { font-size: .9rem; color: #6B7780; margin: 0 0 .4rem 0; }
+.titre { font-size: 2.6rem !important; font-weight: 700; line-height: 1.1 !important; color: #1E2A33; margin: 0 !important; }
+.intro { font-size: 1.15rem !important; line-height: 1.5 !important; color: #46535C; max-width: 60ch; margin: .6rem 0 .2rem 0 !important; }
+.avertissement { font-size: .9rem !important; color: #6B7780; margin: 0 0 1.6rem 0 !important; }
+.groupe { font-size: 1.05rem !important; font-weight: 700; color: #1E2A33; margin: 1.4rem 0 .2rem 0 !important; }
+.groupe-aide { font-size: .9rem !important; color: #6B7780; margin: 0 0 .4rem 0 !important; }
 
 /* Le bandeau ECG : papier millimétré d'électrocardiogramme */
 .ecg {
@@ -52,12 +63,24 @@ button, input, textarea, select, p, label, li, h1, h2, h3 {
     border-radius: 6px;
     padding: 1.4rem 1.5rem 1rem 1.5rem;
 }
-.ecg-vide { color: #6B7780; font-size: 1.05rem; padding: 3.2rem 0; max-width: 34ch; }
-.risque { font-size: 4.6rem; font-weight: 700; line-height: 1; margin: 0; }
-.verdict { font-size: 1.3rem; font-weight: 700; margin: .5rem 0 0 0; color: #1E2A33; }
-.lecture { font-size: .95rem; color: #46535C; margin: .3rem 0 .8rem 0; max-width: 52ch; }
+.ecg-vide { color: #6B7780; font-size: 1.05rem !important; padding: 3.2rem 0; max-width: 34ch; margin: 0 !important; }
+.risque { font-size: 4.6rem !important; font-weight: 700; line-height: 1 !important; margin: 0 !important; letter-spacing: -0.02em; }
+.verdict { font-size: 1.3rem !important; font-weight: 700; line-height: 1.3 !important; margin: .5rem 0 0 0 !important; color: #1E2A33; }
+.lecture { font-size: .95rem !important; line-height: 1.45 !important; color: #46535C; margin: .3rem 0 .8rem 0 !important; max-width: 52ch; }
 .ecg svg { display: block; width: 100%; height: auto; }
-.source { font-size: .85rem; color: #6B7780; margin: .6rem 0 0 0; }
+.source { font-size: .85rem !important; line-height: 1.4 !important; color: #6B7780; margin: .6rem 0 0 0 !important; }
+
+/* Ce qui pèse dans le résultat */
+.facteurs { margin-top: 1.4rem; }
+.facteurs-titre { font-size: 1.05rem !important; font-weight: 700; color: #1E2A33; margin: 0 0 .3rem 0 !important; }
+.facteur { display: grid; grid-template-columns: minmax(9rem, 13rem) 1fr 5.5rem; align-items: center;
+           gap: .9rem; padding: .5rem 0; border-bottom: 1px solid #EDF0F2; }
+.f-nom { font-weight: 700; font-size: .95rem; color: #1E2A33; line-height: 1.25; }
+.f-val { display: block; font-weight: 400; font-size: .85rem; color: #6B7780; }
+.f-barre { height: 8px; background: #F1F3F5; border-radius: 4px; overflow: hidden; }
+.f-barre span { display: block; height: 100%; border-radius: 4px; }
+.f-pts { text-align: right; font-weight: 700; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.facteurs-note { font-size: .85rem !important; color: #6B7780; margin: .6rem 0 0 0 !important; max-width: 60ch; }
 
 @media (prefers-reduced-motion: no-preference) {
     .trace-anim { stroke-dasharray: 1; stroke-dashoffset: 1; animation: dessin 1.6s ease-out forwards; }
@@ -115,6 +138,20 @@ def trace_ecg(thalach: int, oldpeak: float, couleur: str, anime: bool = False,
 def lecture_du_trace(thalach: int, oldpeak: float) -> str:
     return (f"Tracé illustratif : {thalach} battements par minute à l'effort, "
             f"segment ST abaissé de {oldpeak:.1f} mm.")
+
+
+def ligne_facteur(f: dict) -> str:
+    """Une ligne : la mesure, une barre, et l'écart de risque en points."""
+    nom, formater = LIBELLES.get(f["variable"], (f["variable"], str))
+    points = round(f["impact"] * 100)
+    couleur = ROUGE if points > 0 else VERT
+    signe = "+" if points > 0 else "−"
+    largeur = min(abs(points), 40) / 40 * 100      # 40 points ou plus = barre pleine
+    sens = "augmente" if points > 0 else "diminue"
+    return (f'<div class="facteur" title="Cette mesure {sens} le risque de {abs(points)} points">'
+            f'<span class="f-nom">{nom}<span class="f-val">{formater(f["valeur"])}</span></span>'
+            f'<span class="f-barre"><span style="width:{largeur:.0f}%;background:{couleur}"></span></span>'
+            f'<span class="f-pts" style="color:{couleur}">{signe}{abs(points)} points</span></div>')
 
 
 # ---------- Appels à l'API, mis en cache ----------
@@ -261,6 +298,16 @@ with droite:
             unsafe_allow_html=True,
         )
         st.caption(f"Estimation faite par {resultat.get('modele', 'un modèle inconnu')}.")
+
+        facteurs = [f for f in resultat.get("facteurs", []) if abs(f["impact"]) >= 0.01][:4]
+        if facteurs:
+            st.markdown(
+                '<div class="facteurs"><p class="facteurs-titre">Ce qui pèse dans ce résultat</p>'
+                + "".join(ligne_facteur(f) for f in facteurs)
+                + '<p class="facteurs-note">Pour chaque mesure : de combien le risque changerait '
+                  'si elle était à la valeur médiane des patients du jeu de données.</p></div>',
+                unsafe_allow_html=True,
+            )
 
 # ---------- Historique (lu dans MongoDB, via l'API) ----------
 st.markdown('<p class="groupe">Dernières estimations</p>', unsafe_allow_html=True)
