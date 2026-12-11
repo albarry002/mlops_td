@@ -117,13 +117,47 @@ def lecture_du_trace(thalach: int, oldpeak: float) -> str:
             f"segment ST abaissé de {oldpeak:.1f} mm.")
 
 
+# ---------- Appels à l'API, mis en cache ----------
+# Streamlit relance tout le script à chaque clic : sans cache, chaque clic
+# referait ces appels réseau. Les réponses sont gardées 30 secondes.
+# Une fonction qui lève une erreur n'est pas mise en cache : seules les réussites
+# sont gardées, et un échec est retenté au clic suivant.
+@st.cache_data(ttl=30, show_spinner=False)
+def _verifier_api() -> bool:
+    requests.get(f"{API_URL}/", timeout=3).raise_for_status()
+    return True
+
+
+def api_disponible() -> bool:
+    try:
+        return _verifier_api()
+    except requests.RequestException:
+        return False
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def _lire_historique() -> list:
+    r = requests.get(f"{API_URL}/historique", timeout=10)
+    r.raise_for_status()
+    donnees = r.json()
+    if not isinstance(donnees, list):
+        raise ValueError("réponse inattendue")
+    return donnees
+
+
+def charger_historique():
+    try:
+        return _lire_historique()
+    except (requests.RequestException, ValueError):
+        return None
+
+
 # ---------- Barre latérale : le modèle ----------
 with st.sidebar:
     st.markdown("### Modèle")
-    try:
-        requests.get(f"{API_URL}/", timeout=5).raise_for_status()
+    if api_disponible():
         st.markdown(f"API connectée : `{API_URL}`")
-    except requests.RequestException:
+    else:
         st.error(f"L'API ne répond pas à l'adresse {API_URL}. "
                  "Vérifiez que le conteneur server tourne.")
 
@@ -193,6 +227,7 @@ if estimer:
         st.session_state["resultat"] = r.json()
         st.session_state["patient"] = patient
         st.session_state["modele"] = st.session_state["resultat"].get("modele", "inconnu")
+        _lire_historique.clear()   # la nouvelle estimation doit apparaître tout de suite
     except requests.RequestException as e:
         st.session_state.pop("resultat", None)
         st.error(f"L'estimation a échoué : {e}. Vérifiez que l'API tourne, puis réessayez.")
@@ -229,12 +264,7 @@ with droite:
 
 # ---------- Historique (lu dans MongoDB, via l'API) ----------
 st.markdown('<p class="groupe">Dernières estimations</p>', unsafe_allow_html=True)
-try:
-    historique = requests.get(f"{API_URL}/historique", timeout=10).json()
-except (requests.RequestException, ValueError):
-    historique = None
-if historique is not None and not isinstance(historique, list):
-    historique = None
+historique = charger_historique()
 
 if historique is None:
     st.warning("L'historique n'a pas pu être chargé. Vérifiez que l'API tourne.")

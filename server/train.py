@@ -80,9 +80,11 @@ print(f"\nModèle retenu : {meilleur} → heart-disease-model v{version.version}
 
 # 6. On garde aussi model.pkl, pour que l'image Docker et les tests fonctionnent toujours
 model = resultats[meilleur]["modele"]
+
 joblib.dump(
     {"model": model, "features": FEATURES, "classes": ["Sain", "Malade"],
-     "accuracy": accuracy_score(y_test, model.predict(X_test)), "nom_modele": meilleur},
+     "accuracy": accuracy_score(y_test, model.predict(X_test)), "nom_modele": meilleur,
+     "references": X_train.median().to_dict()},
     "model.pkl",
 )
 print("Modèle sauvegardé dans model.pkl")

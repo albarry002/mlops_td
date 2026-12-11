@@ -30,6 +30,7 @@ else:
 bundle = joblib.load("model.pkl")      # modèle de secours, et liste des features
 FEATURES = bundle["features"]
 CLASSES = bundle["classes"]            # ["Sain", "Malade"]
+REFERENCES = bundle.get("references", {})   # médiane de chaque mesure, pour les explications
 
 MLFLOW_URI = os.getenv("MLFLOW_TRACKING_URI", "")
 MODEL_NAME = "heart-disease-model"
@@ -69,6 +70,19 @@ class Patient(BaseModel):
 def read_root():
     return {"message": "Hello World"}
 
+def expliquer(donnees: dict, proba: float) -> list[dict]:
+    """Pour chaque mesure : de combien le risque change si on la remplace par la médiane ?"""
+    facteurs = []
+    for f in FEATURES:
+        if f not in REFERENCES:
+            continue
+        modifie = {**donnees, f: REFERENCES[f]}
+        X_ref = pd.DataFrame([modifie])[FEATURES]
+        proba_ref = float(model.predict_proba(X_ref)[0][1])
+        facteurs.append({"variable": f, "valeur": donnees[f],
+                         "impact": round(proba - proba_ref, 3)})
+    # les mesures qui pèsent le plus en premier, qu'elles augmentent ou diminuent le risque
+    return sorted(facteurs, key=lambda x: abs(x["impact"]), reverse=True)
 
 @app.post("/predict")
 def predict(patient: Patient):
@@ -84,7 +98,7 @@ def predict(patient: Patient):
         except PyMongoError:
             pass  # la prédiction est renvoyée même si la base est indisponible
 
-    return {"classe": classe, "probabilite_malade": round(proba, 3), "modele": source_modele}
+    return {"classe": classe, "probabilite_malade": round(proba, 3), "modele": source_modele, "facteurs": expliquer(donnees, proba)}
 
 
 @app.get("/historique")
