@@ -1,6 +1,16 @@
 """Entraîne un modèle qui prédit une maladie cardiaque et crée model.pkl.
 """
+import sys
 
+# Windows : forcer l'UTF-8 pour que les émojis affichés par MLflow ne fassent pas planter le script
+sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
+import os
+
+import mlflow
+import mlflow.sklearn
+from mlflow import MlflowClient
+from sklearn.metrics import f1_score, precision_score, recall_score
 import joblib
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
@@ -30,26 +40,49 @@ modeles = {
     "Régression logistique": make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)),
     "Random Forest": RandomForestClassifier(n_estimators=300, max_depth=5, random_state=42),
 }
-scores = {}
+
+# 3. Connexion au serveur MLflow
+mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000"))
+mlflow.set_experiment("maladie-cardiaque")
+
+# 4. Un run MLflow par modèle
+resultats = {}
 for nom, modele in modeles.items():
-    scores[nom] = cross_val_score(modele, X_train, y_train, cv=5).mean()
-    print(f"{nom} : {scores[nom]:.1%} (validation croisée)")
+    with mlflow.start_run(run_name=nom):
+        cv = cross_val_score(modele, X_train, y_train, cv=5).mean()
+        modele.fit(X_train, y_train)
+        y_pred = modele.predict(X_test)
 
-# 4. Entraîner le meilleur sur tout le jeu d'entraînement
-meilleur = max(scores, key=scores.get)
-model = modeles[meilleur].fit(X_train, y_train)
+        metriques = {
+            "cv_accuracy": cv,
+            "test_accuracy": accuracy_score(y_test, y_pred),
+            "test_precision": precision_score(y_test, y_pred),
+            "test_recall": recall_score(y_test, y_pred),
+            "test_f1": f1_score(y_test, y_pred),
+        }
+        mlflow.log_param("modele", nom)
+        mlflow.log_param("features", ",".join(FEATURES))
+        mlflow.log_metrics(metriques)
 
-# 5. Évaluer sur le jeu de test, jamais vu pendant l'entraînement
-y_pred = model.predict(X_test)
-accuracy = accuracy_score(y_test, y_pred)
-print(f"\nModèle retenu : {meilleur}")
-print(f"Accuracy sur le jeu de test : {accuracy:.1%}\n")
-print(classification_report(y_test, y_pred, target_names=["Sain", "Malade"]))
+        info = mlflow.sklearn.log_model(
+            modele, "model",
+            input_example=X_train.head(3),
+            skops_trusted_types=["sklearn.tree._tree.Tree"],  # créé par nous : on l'approuve
+        )
+        resultats[nom] = {"cv": cv, "uri": info.model_uri, "modele": modele}
+        print(f"{nom} : CV {cv:.1%} | test {metriques['test_accuracy']:.1%}")
 
-# 6. Sauvegarder le modèle et les infos utiles à l'API
+# 5. Inscrire le meilleur modèle dans le registre, avec l'alias "champion"
+meilleur = max(resultats, key=lambda n: resultats[n]["cv"])
+version = mlflow.register_model(resultats[meilleur]["uri"], "heart-disease-model")
+MlflowClient().set_registered_model_alias("heart-disease-model", "champion", version.version)
+print(f"\nModèle retenu : {meilleur} → heart-disease-model v{version.version} (@champion)")
+
+# 6. On garde aussi model.pkl, pour que l'image Docker et les tests fonctionnent toujours
+model = resultats[meilleur]["modele"]
 joblib.dump(
     {"model": model, "features": FEATURES, "classes": ["Sain", "Malade"],
-     "accuracy": accuracy, "nom_modele": meilleur},
+     "accuracy": accuracy_score(y_test, model.predict(X_test)), "nom_modele": meilleur},
     "model.pkl",
 )
 print("Modèle sauvegardé dans model.pkl")

@@ -1,7 +1,9 @@
 import os
 from datetime import datetime
 from typing import Literal
-
+import mlflow
+import mlflow.sklearn
+from mlflow import MlflowClient
 import joblib
 import pandas as pd
 from fastapi import FastAPI
@@ -24,10 +26,30 @@ else:
 
 
 # chargement du modele
-bundle = joblib.load("model.pkl")
-model = bundle["model"]
+# ---------- Modèle ----------
+bundle = joblib.load("model.pkl")      # modèle de secours, et liste des features
 FEATURES = bundle["features"]
-CLASSES = bundle["classes"]   # ["Sain", "Malade"]
+CLASSES = bundle["classes"]            # ["Sain", "Malade"]
+
+MLFLOW_URI = os.getenv("MLFLOW_TRACKING_URI", "")
+MODEL_NAME = "heart-disease-model"
+MODEL_ALIAS = "champion"
+
+
+def charger_modele():
+    """Charge le modèle @champion depuis MLflow, ou model.pkl si MLflow est indisponible."""
+    if MLFLOW_URI:
+        try:
+            mlflow.set_tracking_uri(MLFLOW_URI)
+            m = mlflow.sklearn.load_model(f"models:/{MODEL_NAME}@{MODEL_ALIAS}")
+            version = MlflowClient().get_model_version_by_alias(MODEL_NAME, MODEL_ALIAS).version
+            return m, f"MLflow {MODEL_NAME} v{version}"
+        except Exception as e:
+            print(f"MLflow indisponible ({e}) : chargement de model.pkl")
+    return bundle["model"], "fichier model.pkl"
+
+
+model, source_modele = charger_modele()
 
 
 class Patient(BaseModel):
@@ -62,7 +84,7 @@ def predict(patient: Patient):
         except PyMongoError:
             pass  # la prédiction est renvoyée même si la base est indisponible
 
-    return {"classe": classe, "probabilite_malade": round(proba, 3)}
+    return {"classe": classe, "probabilite_malade": round(proba, 3), "modele": source_modele}
 
 
 @app.get("/historique")
@@ -71,6 +93,13 @@ def historique():
         return []
     return list(predictions.find({}, {"_id": False}).sort("date", -1).limit(20))
 
+
+@app.get("/update-model")
+def update_model():
+    """Recharge le modèle @champion depuis MLflow, sans redémarrer l'API."""
+    global model, source_modele
+    model, source_modele = charger_modele()
+    return {"modele": source_modele}
 
 # Routes de la partie 2
 @app.get("/add/{fruit}")
