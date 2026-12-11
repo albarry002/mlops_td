@@ -7,6 +7,31 @@ Elle prédit le risque de maladie cardiaque d'un patient à partir de 8 mesures 
 
 > Projet pédagogique : ce modèle n'est pas un outil de diagnostic médical.
 
+## 🌐 Démo en ligne
+
+L'API est déployée sur Render : **https://heart-api-w8yu.onrender.com/docs**
+
+Ouvrir le lien, déplier **POST /predict**, cliquer sur **Try it out** puis **Execute** pour obtenir une prédiction.
+
+- Render déploie directement l'image `ghcr.io/albarry002/mlops_td-server:latest`, construite et publiée par la CI (voir [CI/CD](#cicd)).
+- Offre gratuite : le service s'endort après une période d'inactivité. La première requête peut prendre environ une minute, le temps qu'il redémarre.
+- Il n'y a pas de MongoDB en ligne (`MONGO_HOST=none`) : l'API prédit normalement, mais `GET /historique` renvoie une liste vide.
+
+Tester l'API en ligne depuis un terminal :
+
+```bash
+curl -X POST https://heart-api-w8yu.onrender.com/predict \
+  -H "Content-Type: application/json" \
+  -d '{"age": 55, "sex": 1, "cp": 4, "trestbps": 140, "chol": 250, "thalach": 140, "exang": 1, "oldpeak": 1.5}'
+```
+
+Utiliser l'interface Streamlit locale avec l'API en ligne :
+
+```bash
+cd client
+API_URL=https://heart-api-w8yu.onrender.com uv run streamlit run app.py
+```
+
 ## Architecture
 
 ```
