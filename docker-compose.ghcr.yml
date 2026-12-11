@@ -4,15 +4,37 @@ services:
     volumes:
       - mongo-data:/data/db
 
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.7.0
+    command: >
+      mlflow server -h 0.0.0.0 -p 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+    environment:
+      MLFLOW_SERVER_ALLOWED_HOSTS: "*"
+    ports:
+      - 5000:5000
+    volumes:
+      - mlflow-data:/mlflow
+
   server:
-    image: ghcr.io/albarry002/mlops_td-server:latest
+    image: mlops-server
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
     ports:
       - 8000:8000
     depends_on:
       - mongo
+      - mlflow
 
   client:
-    image: ghcr.io/albarry002/mlops_td-client:latest
+    image: mlops-client
+    build:
+      context: ./client
+      dockerfile: Dockerfile
     ports:
       - 8501:8501
     depends_on:
@@ -20,3 +42,4 @@ services:
 
 volumes:
   mongo-data:
+  mlflow-data:

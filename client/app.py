@@ -12,6 +12,17 @@ st.set_page_config(page_title="Cœur & IA", page_icon="❤️", layout="wide")
 st.title("❤️ Prédiction de maladie cardiaque - V2")
 st.caption("Projet pédagogique MLOps : ce modèle n'est pas un outil de diagnostic médical.")
 
+# ---------- Barre latérale : gestion du modèle ----------
+with st.sidebar:
+    st.header("🧠 Modèle")
+    if st.button("🔄 Mettre à jour le modèle", use_container_width=True):
+        try:
+            r = requests.get(f"{API_URL}/update-model", timeout=60)
+            r.raise_for_status()
+            st.success(f"Modèle chargé : {r.json()['modele']}")
+        except requests.RequestException as e:
+            st.error(f"Mise à jour impossible : {e}")
+
 # ---------- Formulaire : les 8 features du modèle ----------
 col1, col2 = st.columns(2)
 with col1:
@@ -42,6 +53,7 @@ if st.button("🔮 Prédire", type="primary", use_container_width=True):
         else:
             st.success(f"### ✅ Pas de maladie détectée (risque : {proba:.0%})")
         st.progress(proba)
+        st.caption(f"Prédiction faite par : {resultat['modele']}")
     except requests.RequestException as e:
         st.error(f"Impossible de contacter l'API : {e}")
 
