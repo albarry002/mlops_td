@@ -7,6 +7,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock /app/
 RUN uv sync --locked --no-install-project
 
+COPY .streamlit /app/.streamlit
 COPY app.py app.py
 
 CMD ["uv", "run", "streamlit", "run", "app.py", "--server.address", "0.0.0.0", "--server.port", "8501"]

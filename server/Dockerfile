@@ -7,6 +7,6 @@ WORKDIR /app
 COPY pyproject.toml uv.lock /app/
 RUN uv sync --locked --no-install-project --no-dev
 
-COPY app.py model.pkl /app/
+COPY app.py train.py flow.py model.pkl /app/
 
 CMD ["uv", "run", "uvicorn", "--host", "0.0.0.0", "--port", "8000", "app:app"]

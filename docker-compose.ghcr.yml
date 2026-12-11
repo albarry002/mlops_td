@@ -18,10 +18,7 @@ services:
       - mlflow-data:/mlflow
 
   server:
-    image: mlops-server
-    build:
-      context: ./server
-      dockerfile: Dockerfile
+    image: ghcr.io/albarry002/mlops_td-server:latest
     environment:
       MLFLOW_TRACKING_URI: http://mlflow:5000
     ports:
@@ -31,10 +28,7 @@ services:
       - mlflow
 
   client:
-    image: mlops-client
-    build:
-      context: ./client
-      dockerfile: Dockerfile
+    image: ghcr.io/albarry002/mlops_td-client:latest
     ports:
       - 8501:8501
     depends_on:

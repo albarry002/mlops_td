@@ -4,15 +4,31 @@ services:
     volumes:
       - mongo-data:/data/db
 
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.7.0
+    command: >
+      mlflow server -h 0.0.0.0 -p 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+    environment:
+      MLFLOW_SERVER_ALLOWED_HOSTS: "*"
+    ports:
+      - 5000:5000
+    volumes:
+      - mlflow-data:/mlflow
+
   server:
     image: mlops-server
     build:
       context: ./server
       dockerfile: Dockerfile
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
     ports:
       - 8000:8000
     depends_on:
       - mongo
+      - mlflow
 
   client:
     image: mlops-client
@@ -24,5 +40,29 @@ services:
     depends_on:
       - server
 
+  prefect:
+    image: prefecthq/prefect:3-latest
+    command: prefect server start --host 0.0.0.0
+    environment:
+      PREFECT_UI_API_URL: http://localhost:4200/api
+    ports:
+      - 4200:4200
+    volumes:
+      - prefect-data:/root/.prefect
+
+  trainer:
+    image: mlops-server
+    command: ["/app/.venv/bin/python", "flow.py"]
+    environment:
+      PREFECT_API_URL: http://prefect:4200/api
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    depends_on:
+      - prefect
+      - mlflow
+      - server
+    restart: on-failure
+
 volumes:
   mongo-data:
+  mlflow-data:
+  prefect-data:
