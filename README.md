@@ -200,7 +200,7 @@ mlops_td
    - `ghcr.io/albarry002/mlops_td-client`
 
 Lancer l'application à partir des images publiées, sans les construire :
-
+oui a
 ```bash
 docker compose -f docker-compose.ghcr.yml pull
 docker compose -f docker-compose.ghcr.yml up
